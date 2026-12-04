@@ -30,7 +30,7 @@ type Inventory = { groups: SkillGroup[]; projects: ProjectInfo[]; leftovers: Lef
 
 type Section = "mine" | "installed" | "claude-ai" | "attn:origin" | "attn:drift" | "attn:portable" | "attn:leftovers" | `project:${string}`;
 
-const INSTALLED = new Set(["installed", "skills-cli", "paseo", "claude-plugin"]);
+const INSTALLED = new Set(["installed", "skills-cli", "paseo", "claude-plugin", "gstack"]);
 
 function isMine(g: SkillGroup) {
   return g.scope === "user" && (g.origin === "own" || g.origin === "own-git");
@@ -51,7 +51,8 @@ function sectionGroups(inv: Inventory, s: Section): SkillGroup[] {
     case "attn:origin":
       return user.filter((g) => !g.originSure && !g.inRepo);
     case "attn:drift":
-      return user.filter((g) => g.versions > 1 && g.origin !== "claude-ai");
+      // claude.ai and gstack update their own copies, so differing copies are not yours to fix.
+      return user.filter((g) => g.versions > 1 && g.origin !== "claude-ai" && g.origin !== "gstack");
     case "attn:portable":
       return user.filter(notPortable);
     case "attn:leftovers":
@@ -63,6 +64,8 @@ function sectionGroups(inv: Inventory, s: Section): SkillGroup[] {
 
 function rowStatus(theme: Theme, g: SkillGroup): { text: string; color: string; icon: string } {
   const c = theme.colors;
+  // gstack and claude.ai update their own copies; drift there is theirs to settle, not yours.
+  if (g.origin === "gstack") return { text: "gstack", color: c.foregroundMuted, icon: "Package" };
   if (g.versions > 1 && g.copies.some((x) => x.gitDirty)) return { text: "Conflict", color: c.statusWarning, icon: "TriangleAlert" };
   if (g.versions > 1) return { text: "Copies differ", color: c.statusWarning, icon: "GitCompare" };
   if (g.inRepo) return { text: "In repo", color: c.statusSuccess, icon: "CircleCheck" };
@@ -173,7 +176,6 @@ export function MainScreen({ theme, layout }: PluginScreenProps) {
       <RailItem theme={theme} label="Mine" count={counts.mine} dot={originColor(theme, "own")} active={section === "mine"} onPress={() => pick("mine")} />
       <RailItem theme={theme} label="Installed" count={counts.installed} dot={originColor(theme, "installed")} active={section === "installed"} onPress={() => pick("installed")} />
       <RailItem theme={theme} label="From claude.ai" count={counts.claudeAi} dot={originColor(theme, "claude-ai")} active={section === "claude-ai"} onPress={() => pick("claude-ai")} />
-      <RailItem theme={theme} label="gstack (ignored)" count={data.gstackFolders} dot={c.foregroundMuted} muted active={false} onPress={() => toast.show("gstack manages its own skills. This plugin leaves them alone.")} />
       <RailHead theme={theme}>Needs you</RailHead>
       <RailItem theme={theme} icon="CircleHelp" label="Origin is a guess" count={counts.origin} attn active={section === "attn:origin"} onPress={() => pick("attn:origin")} />
       <RailItem theme={theme} icon="GitCompare" label="Copies differ" count={counts.drift} attn active={section === "attn:drift"} onPress={() => pick("attn:drift")} />
@@ -249,6 +251,11 @@ export function MainScreen({ theme, layout }: PluginScreenProps) {
   return (
     <View style={{ flex: 1, backgroundColor: c.surface0 }}>
       <View style={{ padding: compact ? 12 : 16, paddingBottom: 0, gap: 12 }}>
+        {values?.demoMode ? (
+          <Alert theme={theme} level="info" title="Demo data is on">
+            These are sample skills, not the skills on this device. Changes, sync, and agents are off. Turn it off in Settings → Plugins → Skills.
+          </Alert>
+        ) : null}
         {strip}
         {compact ? chips : null}
       </View>
@@ -293,6 +300,20 @@ function emptyText(s: Section): string {
 }
 
 function groupedRows(s: Section, list: SkillGroup[]): Array<string | SkillGroup> {
+  if (s === "installed") {
+    // One group per source repo or tool, largest first, so gstack and the Cloudflare skills each read as one set.
+    const bySource = new Map<string, SkillGroup[]>();
+    for (const g of list) {
+      const head = g.source ? `From ${g.source}` : g.origin === "paseo" ? "From Paseo" : g.origin === "claude-plugin" ? "From Claude Code plugins" : "Source not known";
+      (bySource.get(head) ?? bySource.set(head, []).get(head)!).push(g);
+    }
+    return [...bySource.entries()]
+      .sort((a, b) => (a[0] === "Source not known" ? 1 : b[0] === "Source not known" ? -1 : b[1].length - a[1].length))
+      .flatMap(([head, groups]) => [
+        `${head}: ${groups.length}${groups[0]!.origin === "gstack" ? " · updates itself, not managed here" : ""}`,
+        ...groups,
+      ]);
+  }
   if (s !== "mine") return list;
   const out: Array<string | SkillGroup> = [];
   const local = list.filter((g) => !g.inRepo);

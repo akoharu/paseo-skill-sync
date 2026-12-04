@@ -1,5 +1,5 @@
 import { type PluginSurfaceProps, useRpc, useSettings } from "@getpaseo/plugin/client";
-import { SettingsCard, SettingsRow, SettingsSection, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { SettingsCard, SettingsRow, SettingsSection, SettingsSwitch, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
@@ -76,6 +76,16 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
               }
               return save({ ...v, vars });
             }}
+          />
+        </SettingsCard>
+      </SettingsSection>
+      <SettingsSection title="Demo">
+        <SettingsCard>
+          <SettingsSwitch
+            label="Show demo data"
+            hint="Shows a fictional set of skills instead of the skills on this device, for screenshots or to try the plugin. Changes, sync, and agents are off while it is on. Your real skills are not touched."
+            value={v.demoMode}
+            onValueChange={(demoMode) => void save({ ...v, demoMode })}
           />
         </SettingsCard>
       </SettingsSection>

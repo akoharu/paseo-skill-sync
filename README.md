@@ -4,13 +4,23 @@ A [Paseo](https://paseo.sh) plugin that keeps your own agent skills in one git r
 
 <p align="center"><img src="assets/icon.png" width="96" alt="Skills icon"></p>
 
+![Your skills with the Claude, Codex, and pi strip, the skills repo status, and the skill detail](assets/screenshots/main.png)
+
+| Not portable | Installed, by source |
+| --- | --- |
+| ![A skill with an absolute home path, flagged for every agent](assets/screenshots/portable.png) | ![Installed skills grouped by source repo, including gstack](assets/screenshots/installed.png) |
+| **Copies differ** | **Phone** |
+| ![Two different copies of one skill](assets/screenshots/differ.png) | <img src="assets/screenshots/phone.png" width="280" alt="The Skills screen on a phone"> |
+
+Screenshots use the built-in demo data. All names in them are fictional.
+
 ## Why
 
 Skills tend to live in one folder on one machine. Each agent reads a different folder (`~/.claude/skills`, `~/.agents/skills`, `~/.codex/skills`, `~/.pi/agent/skills`), and copies drift apart. Skills written for Claude Code often use things only Claude Code understands, so they behave differently in Codex or pi.
 
 ## Features
 
-- **One inventory.** Every skill the agents can see, grouped by origin: Mine, Installed (from another tool), From claude.ai, and gstack (ignored, it manages itself). Projects open in Paseo are listed too.
+- **One inventory.** Every skill the agents can see, grouped by origin: Mine, Installed (grouped by source repo, for example `cloudflare/skills` or `garrytan/gstack`), and From claude.ai. gstack updates itself, so it is shown but never adopted, linked, or edited. Projects open in Paseo are listed too.
 - **Agent strip.** Each skill shows Claude, Codex, and pi: works the same, behaves differently, missing, or broken.
 - **One repo, many devices.** Adopt your skills into a git repo (default `~/.agent-skills`). The agent folders get links to the repo. **Sync now** commits, pulls, and pushes, so every device has the same skills.
 - **Needs you.** Origin is a guess, Copies differ (compare and pick one), Not portable, and Leftovers (empty or broken folders).
@@ -37,7 +47,8 @@ Paseo plugins are trusted, unsandboxed code. Please read the source before you i
 1. Open **Skills** in the sidebar. Create a new skills repo or connect an existing one (for example a private `you/agent-skills`).
 2. In **Settings → Plugins → Skills**, check the repo folder, the GitHub account used to push, and the agent folders.
 3. Review **Origin is a guess**, adopt your own skills, and press **Sync now**.
-4. On another device, install the plugin and connect the same repo. **Link all** links the skills into that device's agent folders.
+4. Optional: turn on **Show demo data** in the settings to try the plugin with fictional skills first. Changes, sync, and agents are off while it is on, and your real skills are not touched.
+5. On another device, install the plugin and connect the same repo. **Link all** links the skills into that device's agent folders.
 
 ## Repo layout
 

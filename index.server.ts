@@ -1,6 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   accountsRpc,
@@ -33,7 +32,8 @@ import { adopt, cleanup, compare, findGh, ghAccounts, linkAll, repoState, scopeT
 import { readSkillsJson, scan, type Dirs, type Inventory } from "./server/scan";
 import { suggestOrigins } from "./server/suggest";
 import { VALIDATOR_JS } from "./server/validator-bundle";
-import { expandHome, run, tildify } from "./server/util";
+import { expandHome, homeDir, run, setHomeOverride, tildify } from "./server/util";
+import { DEMO_READ_ONLY, demoHome, demoProject, demoRepoState } from "./server/demo";
 
 const DEFAULTS: SkillSettings = skillSettings.schema.parse({});
 type Paseo = Parameters<Parameters<PluginServerContext["handle"]>[1]>[1]["paseo"];
@@ -42,9 +42,19 @@ export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(skillSettings);
 
   async function current(): Promise<SkillSettings> {
-    const s = await settings.read();
-    return s.status === "ready" ? (s.values as SkillSettings) : DEFAULTS;
+    const r = await settings.read();
+    const s = r.status === "ready" ? (r.values as SkillSettings) : DEFAULTS;
+    // Demo mode: "~" means the fictional demo home for every handler, so nothing real is read or shown.
+    setHomeOverride(s.demoMode ? demoHome() : null);
+    return s;
   }
+  // Changes are off in demo mode, and nothing reaches GitHub or an agent.
+  async function notInDemo(): Promise<void> {
+    if ((await current()).demoMode) throw new Error(DEMO_READ_ONLY);
+  }
+  settings.subscribe(() => {
+    cache = null;
+  });
   const repoOf = (s: SkillSettings) => expandHome(s.repoPath || DEFAULTS.repoPath);
   const dirsOf = (s: SkillSettings): Dirs => ({
     claude: expandHome(s.targets.claude),
@@ -89,7 +99,9 @@ export default function contribute(server: PluginServerContext) {
     if (cache && !refresh && Date.now() - cache.at < 10_000) return cache.inv;
     const s = await current();
     const repo = repoOf(s);
-    const inv = scan({ home: homedir(), dirs: dirsOf(s), repoPath: repo, projectRoots: await projectRoots(paseo, s), skillsJson: readSkillsJson(repo) });
+    const inv = s.demoMode
+      ? scan({ home: homeDir(), dirs: dirsOf(DEFAULTS), repoPath: repoOf(DEFAULTS), projectRoots: [demoProject(homeDir())], skillsJson: readSkillsJson(repoOf(DEFAULTS)) })
+      : scan({ home: homeDir(), dirs: dirsOf(s), repoPath: repo, projectRoots: await projectRoots(paseo, s), skillsJson: readSkillsJson(repo) });
     cache = { at: Date.now(), inv };
     return inv;
   }
@@ -127,7 +139,8 @@ export default function contribute(server: PluginServerContext) {
 
   server.handle(inventoryRpc, async ({ refresh }, { paseo }) => {
     const inv = await inventory(paseo, refresh === true);
-    return { ...inv, repo: await repoState(repoOf(await current())) };
+    const s = await current();
+    return { ...inv, repo: s.demoMode ? demoRepoState(inv.groups.filter((g) => g.inRepo).length) : await repoState(repoOf(s)) };
   });
 
   server.handle(compareRpc, async ({ a, b }) => {
@@ -139,6 +152,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(fileRpc, async ({ path }) => ({ text: readFileSync(expandHome(path), "utf8").slice(0, 200_000) }));
 
   server.handle(originSetRpc, async ({ names, origin, source, installer }) => {
+    await notInDemo();
     try {
       const message = await setOrigin(repoOf(await current()), names, origin, source, installer);
       forget();
@@ -151,6 +165,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(originSuggestRpc, async (_input, { paseo }) => ({ clusters: await suggestOrigins((await inventory(paseo)).groups) }));
 
   server.handle(adoptRpc, async ({ key, from }, { paseo }) => {
+    await notInDemo();
     try {
       const s = await current();
       const g = await group(paseo, key);
@@ -165,6 +180,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(adoptManyRpc, async ({ keys }, { paseo }) => {
+    await notInDemo();
     const s = await current();
     const inv = await inventory(paseo, true);
     const adopted: string[] = [];
@@ -199,6 +215,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(tagsRpc, async ({ key, projects }, { paseo }) => {
+    await notInDemo();
     try {
       const g = await group(paseo, key);
       const message = await setTags(repoOf(await current()), g.name, projects);
@@ -210,6 +227,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(moveToProjectRpc, async ({ key, project, from }, { paseo }) => {
+    await notInDemo();
     try {
       const s = await current();
       const g = await group(paseo, key);
@@ -227,6 +245,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(linkRpc, async ({ dryRun }) => {
+    await notInDemo();
     const s = await current();
     const actions = linkAll(repoOf(s), dirsOf(s), dryRun === true);
     if (!dryRun) forget();
@@ -235,6 +254,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(cleanupRpc, async ({ paths }, { paseo }) => {
+    await notInDemo();
     try {
       // only paths the scan reported as leftovers
       const allowed = new Set((await inventory(paseo, true)).leftovers.map((l) => l.path));
@@ -247,6 +267,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(repoSetupRpc, async ({ remote, account }) => {
+    await notInDemo();
     try {
       const s = await current();
       const message = await setupRepo(repoOf(s), remote.trim(), account ?? s.ghAccount, DEFAULT_AUTHORING_RULES);
@@ -259,6 +280,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(repoSyncRpc, async ({ message }) => {
+    await notInDemo();
     const s = await current();
     const r = await sync(repoOf(s), s.ghAccount, message);
     forget();
@@ -291,6 +313,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(fixApplyRpc, async ({ key }, { paseo }) => {
+    await notInDemo();
     try {
       const g = await group(paseo, key);
       const folder = sourceFolder(g);
@@ -340,6 +363,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(agentStartRpc, async ({ task, key, newSkill, provider, modeId, thinkingOptionId }, { paseo }) => {
+    await notInDemo();
     const s = await current();
     const repo = repoOf(s);
     if (task === "new-skill" && newSkill?.target === "repo" && !existsSync(join(repo, ".git"))) throw new Error("Set up the skills repo first.");

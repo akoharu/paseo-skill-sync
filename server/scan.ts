@@ -202,12 +202,13 @@ function classify(
   input: ScanInput,
   lock: Record<string, string>,
   gstackRoots: string[],
+  gstackSource: string,
 ): { origin: Origin; evidence: string; sure: boolean; source: string | null } {
   const where = c.realPath ?? c.path;
   const set = input.skillsJson.origins[c.name];
   if (set && c.scope === "user") return { origin: set.origin, evidence: "set by you", sure: true, source: set.source ?? null };
   const g = isGstack(c.name, c.path, c.realPath, c.text, gstackRoots);
-  if (g) return { origin: "gstack", evidence: g, sure: true, source: null };
+  if (g) return { origin: "gstack", evidence: `${g}; installed and updated by gstack`, sure: true, source: gstackSource };
   if (/\/skills\/synced\/[^/]+\//.test(where)) return { origin: "claude-ai", evidence: "in a skills/synced/<account> folder", sure: true, source: null };
   if (existsSync(join(where, ".paseo-managed-files.json")) || where.startsWith(join(input.home, ".paseo") + "/"))
     return { origin: "paseo", evidence: "managed by Paseo", sure: true, source: null };
@@ -322,17 +323,21 @@ export function scan(input: ScanInput): Inventory {
   }
 
   let gstackFolders = 0;
+  // The repo the gstack checkout came from, for example garrytan/gstack.
+  const gstackSource = gstackRoots.map((r) => remoteKey(git(r, ["remote", "get-url", "origin"]))).find(Boolean) || "garrytan/gstack";
   const out: SkillGroup[] = [];
   for (const [key, copies] of groups) {
-    const verdicts = copies.map((c) => classify(c, input, lock, gstackRoots));
-    if (verdicts.some((v) => v.origin === "gstack")) {
-      gstackFolders += copies.length;
-      continue;
-    }
+    const verdicts = copies.map((c) => classify(c, input, lock, gstackRoots, gstackSource));
+    // gstack is installed from its repo and updates itself. It is listed under Installed and never adopted or linked.
+    const gstackVerdict = verdicts.find((v) => v.origin === "gstack");
+    if (gstackVerdict) gstackFolders += copies.length;
     // the most certain verdict wins; the repo copy wins over all
     const repoIdx = copies.findIndex((c) => c.dir === "repo");
     const idx = repoIdx >= 0 ? repoIdx : Math.max(0, verdicts.findIndex((v) => v.sure));
-    const verdict = repoIdx >= 0 && !input.skillsJson.origins[copies[0]!.name] ? { origin: "own" as Origin, evidence: "in your skills repo", sure: true, source: null } : verdicts[idx]!;
+    const verdict =
+      repoIdx >= 0 && !input.skillsJson.origins[copies[0]!.name]
+        ? { origin: "own" as Origin, evidence: "in your skills repo", sure: true, source: null }
+        : (gstackVerdict ?? verdicts[idx]!);
     const best = copies.find((c) => c.dir === "repo") ?? copies.find((c) => c.hasSkillMd) ?? copies[0]!;
     const lint = best.realPath ? lintSkill(best.realPath, { folderName: best.name }) : { issues: [], lines: 0, description: "" };
     const hashes = new Set(copies.map((c) => hash(c.text)).filter(Boolean));
@@ -345,7 +350,7 @@ export function scan(input: ScanInput): Inventory {
         const servingHashes = new Set(serving.map((c) => hash(c.text)).filter(Boolean));
         const otherHashes = hashes.size > 1;
         const affected = lint.issues.some((i) => (i.level === "warn" || i.level === "error") && i.harnesses.includes(h));
-        slots[h] = servingHashes.size > 1 || (otherHashes && verdict.origin !== "claude-ai") || affected ? "differs" : "same";
+        slots[h] = servingHashes.size > 1 || (otherHashes && verdict.origin !== "claude-ai" && verdict.origin !== "gstack") || affected ? "differs" : "same";
       }
     }
     const projectCtx = copies[0]!.project;

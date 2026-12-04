@@ -3,17 +3,26 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
+// Demo mode points "~" at a fictional home folder, so the whole plugin reads and shows sample data.
+let homeOverride: string | null = null;
+export function setHomeOverride(path: string | null): void {
+  homeOverride = path;
+}
+export function homeDir(): string {
+  return homeOverride ?? homedir();
+}
+
 export function expandHome(p: string): string {
   if (!p) return p;
-  if (p === "~") return homedir();
-  if (p.startsWith("~/")) return join(homedir(), p.slice(2));
+  if (p === "~") return homeDir();
+  if (p.startsWith("~/")) return join(homeDir(), p.slice(2));
   return p;
 }
 
 /** Show a path with the home folder as "~", so the UI never prints the user name. */
 export function tildify(p: string): string {
-  const home = homedir();
-  return p.startsWith(home) ? "~" + p.slice(home.length) : p;
+  const home = homeDir();
+  return p === home ? "~" : p.startsWith(home + "/") ? "~" + p.slice(home.length) : p;
 }
 
 export function resolveIn(base: string, p: string): string {

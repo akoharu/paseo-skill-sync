@@ -26,6 +26,10 @@ function dirLabel(dir: string): string {
   return DIR_LABEL[dir] ?? `${dir}/skills`;
 }
 
+
+// Their own tool installs and updates these skills, so this plugin never edits them.
+const SELF_MANAGED = new Set(["gstack", "claude-ai"]);
+
 export function SkillDetail({
   theme,
   group: g,
@@ -133,6 +137,11 @@ export function SkillDetail({
           Adopt it into the skills repo to keep it safe and use it on your other devices. Codex and pi get it through ~/.agents/skills.
         </Alert>
       ) : null}
+      {g.origin === "gstack" ? (
+        <Alert theme={theme} level="info" title={`Installed from ${g.source ?? "the gstack repo"}`}>
+          gstack installs and updates these skills itself (run /gstack-upgrade). This plugin shows them but does not adopt, link, or move them.
+        </Alert>
+      ) : null}
       {g.origin === "claude-ai" ? <Alert theme={theme} level="info" title="Managed by claude.ai">These skills arrive when you sign in to Claude. This plugin does not sync them.</Alert> : null}
       {g.scope === "project" ? <Alert theme={theme} level="info" title="Project skill">It is part of the project repo, so git already syncs it. Fix drift in the project itself.</Alert> : null}
 
@@ -207,7 +216,7 @@ export function SkillDetail({
         ) : null}
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
           {autoIssues.length && g.inRepo ? <Button theme={theme} icon="WandSparkles" label={`Preview ${autoIssues.length} auto fix${autoIssues.length > 1 ? "es" : ""}`} onPress={() => setFixOpen(true)} /> : null}
-          {agentIssues.length && g.scope === "user" ? <Button theme={theme} icon="Bot" label="Fix portability with an agent" onPress={() => openAgent({ task: "fix-portability", key: g.key })} /> : null}
+          {agentIssues.length && g.scope === "user" && !SELF_MANAGED.has(g.origin) ? <Button theme={theme} icon="Bot" label="Fix portability with an agent" onPress={() => openAgent({ task: "fix-portability", key: g.key })} /> : null}
         </View>
         {autoIssues.length && !g.inRepo && mine ? <Muted theme={theme}>Auto fixes run on the repo copy, so you can undo them with git. Adopt first.</Muted> : null}
       </View>
@@ -234,7 +243,12 @@ export function SkillDetail({
                 );
               })}
           </View>
-          <Muted theme={theme}>A tag is a label only: it says which project this skill is for. The skill still loads in every project, with its slash command.</Muted>
+          {projects.some((p) => p.remote) ? (
+            <Muted theme={theme}>A tag is a label only: it says which project this skill is for. The skill still loads in every project, with its slash command.</Muted>
+          ) : (
+            <Muted theme={theme}>Open a project with a git remote in Paseo to tag skills or share them with a team.</Muted>
+          )}
+          {projects.some((p) => p.remote) ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
             <Text style={{ color: c.foregroundMuted, fontSize: 12 }}>Share with a team (moves it into the project repo):</Text>
             {projects
@@ -244,6 +258,7 @@ export function SkillDetail({
                 <Chip key={p.root} theme={theme} label={`Move to ${p.name}`} selected={teamPick === p.root} onPress={() => setTeamPick(teamPick === p.root ? null : p.root)} />
               ))}
           </View>
+          ) : null}
           {teamPick ? (
             <Alert theme={theme} level="warn" title={`Move ${g.name} into ${projects.find((p) => p.root === teamPick)?.name}?`}>
               {`It goes to ${teamPick}/.agents/skills/${g.name} with a link in .claude/skills, and leaves your skills repo, so it loads only in that project. Commit it in the project so the team gets it. Skills with absolute paths or secrets are refused.`}
@@ -258,7 +273,7 @@ export function SkillDetail({
         </View>
       ) : null}
 
-      {g.scope === "user" && !g.inRepo && g.origin !== "claude-ai" && g.origin !== "paseo" ? (
+      {g.scope === "user" && !g.inRepo && g.origin !== "claude-ai" && g.origin !== "paseo" && g.origin !== "gstack" ? (
         <View style={{ gap: 6 }}>
           {label(g.originSure ? "Change origin" : "Is this guess right?")}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" }}>

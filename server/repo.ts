@@ -6,13 +6,13 @@ import { basename, dirname, join } from "node:path";
 import type { Origin, RepoState } from "../shared/contracts";
 import { lintSkill } from "./lint";
 import { readSkillsJson, type Dirs, type SkillsJson } from "./scan";
-import { expandHome, run, tildify } from "./util";
+import { homeDir, expandHome, run, tildify } from "./util";
 
 const GIT = "/usr/bin/git";
 
 export function trashDir(): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  return join(homedir(), ".agent-skills-trash", stamp);
+  return join(homeDir(), ".agent-skills-trash", stamp);
 }
 
 function moveToTrash(path: string, trash: string, label: string): string {

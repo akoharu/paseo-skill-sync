@@ -30,6 +30,8 @@ export const skillSettings = defineSettings({
     agentProvider: z.string().default("claude"),
     agentModeId: z.string().default(""),
     agentThinkingId: z.string().default(""),
+    /** Shows a fictional set of skills instead of this device's skills, for screenshots and trying the plugin. */
+    demoMode: z.boolean().default(false),
   }),
 });
 
