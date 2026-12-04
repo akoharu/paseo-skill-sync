@@ -1,0 +1,52 @@
+{
+  "name": "skill-sync",
+  "private": true,
+  "version": "0.1.0",
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "OVERVIEW.*.md",
+    "index.client.tsx",
+    "index.server.ts",
+    "index.server.tsx",
+    "client/",
+    "server/",
+    "shared/",
+    "assets/"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "gen:validator": "node scripts/gen-validator.mjs"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.18.2",
+    "@tanstack/react-query": "^5.90.11",
+    "@types/node": "^22.20.7",
+    "@types/react": "~19.2.0",
+    "esbuild": "^0.25.12",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.9.3",
+    "zod": "^4.4.3"
+  },
+  "description": "Paseo plugin: keep your agent skills in one git repo, linked into Claude Code, Codex, and pi, and check that each skill works the same everywhere",
+  "license": "MIT",
+  "author": "Asep Kohar",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/akoharu/paseo-skill-sync.git"
+  },
+  "homepage": "https://github.com/akoharu/paseo-skill-sync#readme",
+  "bugs": {
+    "url": "https://github.com/akoharu/paseo-skill-sync/issues"
+  },
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "agent-skills",
+    "skills",
+    "claude-code",
+    "codex",
+    "pi"
+  ]
+}

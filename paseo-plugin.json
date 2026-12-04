@@ -1,0 +1,10 @@
+{
+  "id": "skill-sync",
+  "name": "Skills",
+  "description": "Keep your agent skills in one git repo, linked into Claude Code, Codex, and pi, and check that each skill works the same everywhere",
+  "requirements": {
+    "paseo": ">=0.18.2"
+  },
+  "icon": "assets/icon.png",
+  "media": []
+}
