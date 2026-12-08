@@ -106,6 +106,30 @@ export function MainScreen({ theme, layout }: PluginScreenProps) {
   };
   const changed = () => void refresh().catch((e) => toast.error(errorText(e)));
 
+  /** Rescan: read every skill folder again and ask GitHub for new commits, then say what changed. */
+  const rescanM = useMutation({
+    mutationFn: async () => {
+      const before = qc.getQueryData<{ groups: SkillGroup[] }>(["inventory"]);
+      const data = await getInventory({ refresh: true, checkRemote: true });
+      return { before, data };
+    },
+    onSuccess: ({ before, data }) => {
+      qc.setQueryData(["inventory"], data);
+      void qc.invalidateQueries({ queryKey: ["origin-suggest"] });
+      const sig = (g: SkillGroup) => `${g.versions}|${g.copies.map((x) => x.path + x.hash).join(",")}|${g.issues.length}|${g.onlyIn.join(",")}`;
+      const old = new Map((before?.groups ?? []).map((g) => [g.key, sig(g)]));
+      const added = data.groups.filter((g) => !old.has(g.key)).length;
+      const changedCount = data.groups.filter((g) => old.has(g.key) && old.get(g.key) !== sig(g)).length;
+      const removed = (before?.groups ?? []).filter((g) => !data.groups.some((x) => x.key === g.key)).length;
+      const diffs = [added && `${added} new`, changedCount && `${changedCount} changed`, removed && `${removed} gone`].filter(Boolean).join(", ");
+      const behind = data.repo.behind ?? 0;
+      const remote = data.remoteError ? ` ${data.remoteError}` : behind ? ` GitHub has ${behind} new commit${behind > 1 ? "s" : ""}: press Sync now to pull.` : data.repo.remote ? " GitHub: up to date." : "";
+      const text = `Rescanned ${data.groups.length} skills: ${diffs || "no changes"}.${remote}`;
+      data.remoteError ? toast.error(text) : toast.show(text, { variant: "success" });
+    },
+    onError: (e) => toast.error(errorText(e)),
+  });
+
   const syncM = useMutation({
     mutationFn: () => syncCall({}),
     onSuccess: (r) => {
@@ -160,7 +184,8 @@ export function MainScreen({ theme, layout }: PluginScreenProps) {
       localOnly={localMine.length}
       syncing={syncM.isPending}
       onSync={() => syncM.mutate()}
-      onRescan={changed}
+      onRescan={() => rescanM.mutate()}
+      rescanning={rescanM.isPending}
       onLink={() => linkM.mutate()}
       onNew={() => setNewOpen(true)}
       account={values?.ghAccount ?? ""}
@@ -411,6 +436,7 @@ function RepoStrip({
   syncing,
   onSync,
   onRescan,
+  rescanning,
   onLink,
   onNew,
   account,
@@ -424,6 +450,7 @@ function RepoStrip({
   syncing: boolean;
   onSync(): void;
   onRescan(): void;
+  rescanning: boolean;
   onLink(): void;
   onNew(): void;
   account: string;
@@ -461,7 +488,7 @@ function RepoStrip({
         </View>
       </View>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        <Button theme={theme} icon="RefreshCw" label="Rescan" onPress={onRescan} />
+        <Button theme={theme} icon="RefreshCw" label={rescanning ? "Scanning…" : "Rescan"} busy={rescanning} onPress={onRescan} />
         <Button theme={theme} icon="Link" label="Link all" onPress={onLink} />
         <Button theme={theme} icon="Sparkles" label="New skill" onPress={onNew} />
         <Button theme={theme} variant="primary" icon="CloudUpload" label="Sync now" busy={syncing} onPress={onSync} />

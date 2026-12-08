@@ -28,7 +28,7 @@ import { skillSettings, type SkillSettings } from "./shared/settings";
 import { fixPrompt, newSkillPrompt } from "./server/agents";
 import { DEFAULT_AUTHORING_RULES } from "./server/authoring-default";
 import { autoFixes, lintSkill } from "./server/lint";
-import { adopt, cleanup, compare, findGh, ghAccounts, linkAll, repoState, scopeTeam, setOrigin, setTags, setupRepo, sync } from "./server/repo";
+import { adopt, cleanup, compare, fetchRemote, findGh, ghAccounts, linkAll, repoState, scopeTeam, setOrigin, setTags, setupRepo, sync } from "./server/repo";
 import { readSkillsJson, scan, type Dirs, type Inventory } from "./server/scan";
 import { suggestOrigins } from "./server/suggest";
 import { VALIDATOR_JS } from "./server/validator-bundle";
@@ -137,10 +137,11 @@ export default function contribute(server: PluginServerContext) {
 
   // ---------- RPCs ----------
 
-  server.handle(inventoryRpc, async ({ refresh }, { paseo }) => {
-    const inv = await inventory(paseo, refresh === true);
+  server.handle(inventoryRpc, async ({ refresh, checkRemote }, { paseo }) => {
     const s = await current();
-    return { ...inv, repo: s.demoMode ? demoRepoState(inv.groups.filter((g) => g.inRepo).length) : await repoState(repoOf(s)) };
+    const remoteError = checkRemote && !s.demoMode ? await fetchRemote(repoOf(s), s.ghAccount) : null;
+    const inv = await inventory(paseo, refresh === true);
+    return { ...inv, remoteError, repo: s.demoMode ? demoRepoState(inv.groups.filter((g) => g.inRepo).length) : await repoState(repoOf(s)) };
   });
 
   server.handle(compareRpc, async ({ a, b }) => {

@@ -111,7 +111,8 @@ export type RepoState = z.infer<typeof RepoState>;
 
 export const inventoryRpc = defineRpc({
   name: "inventory.get",
-  input: z.object({ refresh: z.boolean().optional() }),
+  /** refresh: scan the folders again. checkRemote: also fetch the skills repo from GitHub. */
+  input: z.object({ refresh: z.boolean().optional(), checkRemote: z.boolean().optional() }),
   output: z.object({
     scannedAt: z.string(),
     repo: RepoState,
@@ -119,6 +120,8 @@ export const inventoryRpc = defineRpc({
     projects: z.array(ProjectInfo),
     leftovers: z.array(Leftover),
     gstackFolders: z.number(),
+    /** Set when checkRemote was asked and GitHub could not be reached. */
+    remoteError: z.string().nullable().optional(),
   }),
 });
 

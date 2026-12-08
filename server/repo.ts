@@ -413,6 +413,17 @@ export async function sync(repo: string, account: string, message?: string): Pro
   return { ok: true, message: `In sync with ${remote.replace(/\/\/[^@/]+@/, "//").replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "")}.`, steps };
 }
 
+/** Ask GitHub for new commits (read-only fetch), so the strip can show "N to pull". */
+export async function fetchRemote(repo: string, account: string): Promise<string | null> {
+  if (!existsSync(join(repo, ".git"))) return null;
+  const remote = (await git(repo, ["remote", "get-url", "origin"])).stdout.trim();
+  if (!remote) return null;
+  const r = await git(repo, ["fetch", "origin"], await authEnv(account, remote), 30_000);
+  if (r.code !== 0) return `Could not reach GitHub: ${r.stderr.trim().split("\n").pop()}`;
+  lastFetchAt = new Date().toISOString();
+  return null;
+}
+
 export async function compare(a: string, b: string): Promise<string> {
   const { skillFiles } = await import("./lint");
   const { relative } = await import("node:path");
