@@ -1,9 +1,9 @@
 import { useRpc } from "@getpaseo/plugin/client";
-import { Icon, Markdown, Modal, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { Icon, Modal, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { adoptRpc, compareRpc, fileRpc, fixApplyRpc, fixPreviewRpc, moveToProjectRpc, originSetRpc, tagsRpc, type Copy, type Harness, type Issue, type ProjectInfo, type SkillGroup } from "../shared/contracts";
+import { adoptRpc, compareRpc, fixApplyRpc, fixPreviewRpc, moveToProjectRpc, originSetRpc, tagsRpc, type Copy, type Harness, type Issue, type ProjectInfo, type SkillGroup } from "../shared/contracts";
 import type { AgentRequest } from "./agent-sheet";
 import { Alert, Box, Button, Chip, errorText, HARNESS_LABEL, mono, Muted, OriginBadge, relativeTime, SectionTitle, Slot, Slots, tabular, type Theme } from "./kit";
 
@@ -37,6 +37,7 @@ export function SkillDetail({
   projects,
   onChanged,
   openAgent,
+  openFiles,
 }: {
   theme: Theme;
   group: SkillGroup;
@@ -44,6 +45,8 @@ export function SkillDetail({
   projects: ProjectInfo[];
   onChanged(): void;
   openAgent(r: AgentRequest): void;
+  /** Opens the full-page view of all files in one copy of the skill. */
+  openFiles(path: string): void;
 }) {
   const c = theme.colors;
   const toast = useToast();
@@ -53,7 +56,6 @@ export function SkillDetail({
   const setOrigin = useRpc(originSetRpc);
   const [from, setFrom] = useState<string | null>(null);
   const [diffOpen, setDiffOpen] = useState(false);
-  const [fileOpen, setFileOpen] = useState(false);
   const [fixOpen, setFixOpen] = useState(false);
   const [source, setSource] = useState(g.source ?? "");
   const tagsCall = useRpc(tagsRpc);
@@ -121,6 +123,11 @@ export function SkillDetail({
           {g.source ? ` · ${g.source}` : ""}
           {g.project ? ` · ${g.project}` : ""}
         </Muted>
+        {chosen?.realPath ? (
+          <View style={{ flexDirection: "row", marginTop: 4 }}>
+            <Button theme={theme} compact icon="BookOpen" label={letters.size > 1 && chosen.hash ? `View skill files (copy ${letters.get(chosen.hash)})` : "View skill files"} onPress={() => openFiles(chosen.realPath!)} />
+          </View>
+        ) : null}
       </View>
 
       {pair && dirty ? (
@@ -169,7 +176,6 @@ export function SkillDetail({
         </Box>
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
           {pair ? <Button theme={theme} compact icon="GitCompare" label={diffOpen ? "Hide comparison" : `Compare copy ${letters.get(pair[0].hash!)} and ${letters.get(pair[1].hash!)}`} onPress={() => setDiffOpen(!diffOpen)} /> : null}
-          {chosen ? <Button theme={theme} compact variant="quiet" icon="FileText" label="Read SKILL.md" onPress={() => setFileOpen(true)} /> : null}
         </View>
         {diffOpen ? (
           <Box theme={theme}>
@@ -293,7 +299,6 @@ export function SkillDetail({
         </View>
       ) : null}
 
-      {fileOpen && chosen?.realPath ? <FileModal theme={theme} path={`${chosen.realPath}/SKILL.md`} title={`${g.name} · SKILL.md`} onClose={() => setFileOpen(false)} /> : null}
       {fixOpen ? <FixModal theme={theme} group={g} onClose={() => setFixOpen(false)} onDone={onChanged} /> : null}
     </View>
   );
@@ -351,21 +356,6 @@ export function DiffText({ theme, text }: { theme: Theme; text: string }) {
       })}
       {text.split("\n").length > 400 ? <Muted theme={theme}>{`${text.split("\n").length - 400} more lines`}</Muted> : null}
     </ScrollView>
-  );
-}
-
-function FileModal({ theme, path, title, onClose }: { theme: Theme; path: string; title: string; onClose(): void }) {
-  const read = useRpc(fileRpc);
-  const q = useQuery({ queryKey: ["file", path], queryFn: () => read({ path }) });
-  const body = q.data?.text.replace(/^---\n[\s\S]*?\n---\n/, "") ?? "";
-  return (
-    <Modal title={title} icon={<Icon name="FileText" size={18} color={theme.colors.foreground} />} open onOpenChange={(o) => !o && onClose()}>
-      <Modal.Content>
-        {q.isLoading ? <ActivityIndicator color={theme.colors.foregroundMuted} /> : null}
-        {q.error ? <Text style={{ color: theme.colors.statusDanger }}>{errorText(q.error)}</Text> : null}
-        {q.data ? <Markdown>{body}</Markdown> : null}
-      </Modal.Content>
-    </Modal>
   );
 }
 

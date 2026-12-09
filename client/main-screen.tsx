@@ -81,7 +81,7 @@ function subline(g: SkillGroup): string {
   return [tags, g.versions > 1 ? `${g.versions} versions` : where, issue?.text].filter(Boolean).join(" · ");
 }
 
-export function MainScreen({ theme, layout }: PluginScreenProps) {
+export function MainScreen({ theme, layout, params }: PluginScreenProps) {
   const c = theme.colors;
   const compact = layout.compact;
   const toast = useToast();
@@ -93,9 +93,14 @@ export function MainScreen({ theme, layout }: PluginScreenProps) {
   const values = settings.status === "ready" ? (settings.values as SkillSettings) : null;
 
   const inv = useQuery({ queryKey: ["inventory"], queryFn: () => getInventory({}), staleTime: 15_000 });
-  const [section, setSection] = useState<Section>("mine");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [section, setSection] = useState<Section>(() => (params?.section as Section | undefined) ?? "mine");
+  const [selected, setSelected] = useState<string | null>(() => params?.skill ?? null);
   const [search, setSearch] = useState("");
+  // Coming back from the skill files page: show the same skill and list again.
+  useEffect(() => {
+    if (params?.skill) setSelected(params.skill);
+    if (params?.section) setSection(params.section as Section);
+  }, [params?.skill, params?.section]);
   const [agent, setAgent] = useState<AgentRequest | null>(null);
   const [newOpen, setNewOpen] = useState(false);
 
@@ -271,7 +276,7 @@ export function MainScreen({ theme, layout }: PluginScreenProps) {
       </View>
     );
 
-  const detail = current ? <SkillDetail theme={theme} group={current} compact={compact} projects={data.projects} onChanged={changed} openAgent={setAgent} /> : null;
+  const detail = current ? <SkillDetail theme={theme} group={current} compact={compact} projects={data.projects} onChanged={changed} openAgent={setAgent} openFiles={(path) => host.openScreen("skill", { path, name: current.name, back: current.key, section })} /> : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface0 }}>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-10
+
+- View skill files: a full page for one skill instead of a modal. It lists every file in the skill folder (SKILL.md, references/, scripts/, and more) and shows the one you pick. Markdown and Mermaid diagrams get the full width, and SKILL.md frontmatter is shown as a table. "All skills" goes back to the same skill in the list.
+- Rescan shows a busy state, checks the skills repo on GitHub, and reports how many skills are new, changed, or gone.
+
 ## 0.1.0 - 2026-12-04
 
 First release.

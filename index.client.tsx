@@ -2,10 +2,11 @@ import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plug
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { host } from "./client/host";
 import { MainScreen } from "./client/main-screen";
+import { SkillScreen } from "./client/skill-screen";
 import { GeneralSettings } from "./client/settings-screen";
 
 function SkillsItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
-  return <SidebarRow icon="Layers" active={currentScreen?.screenId === "skills"} onPress={() => openScreen({ screenId: "skills" })} />;
+  return <SidebarRow icon="Layers" active={currentScreen?.screenId === "skills" || currentScreen?.screenId === "skill"} onPress={() => openScreen({ screenId: "skills" })} />;
 }
 
 export default function contribute(client: PluginClientContext) {
@@ -13,6 +14,7 @@ export default function contribute(client: PluginClientContext) {
   host.openScreen = (screenId, params) => client.openScreen({ screenId, params });
   const removers = [
     client.addScreen({ id: "skills", title: "Skills", Component: MainScreen }),
+    client.addScreen({ id: "skill", title: (p) => p.name ?? "Skill", Component: SkillScreen }),
     client.addSidebarHeaderItem({ id: "skills", title: "Skills", Component: SkillsItem }),
     client.addSettingsScreen({ id: "general", title: "General", icon: "Settings", Component: GeneralSettings }),
     client.addCommandCenterItem({

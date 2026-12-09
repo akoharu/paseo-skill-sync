@@ -10,6 +10,7 @@ import {
   cleanupRpc,
   compareRpc,
   fileRpc,
+  skillFilesRpc,
   fixApplyRpc,
   fixPreviewRpc,
   inventoryRpc,
@@ -30,6 +31,7 @@ import { DEFAULT_AUTHORING_RULES } from "./server/authoring-default";
 import { autoFixes, lintSkill } from "./server/lint";
 import { adopt, cleanup, compare, fetchRemote, findGh, ghAccounts, linkAll, repoState, scopeTeam, setOrigin, setTags, setupRepo, sync } from "./server/repo";
 import { readSkillsJson, scan, type Dirs, type Inventory } from "./server/scan";
+import { listSkillFiles } from "./server/files";
 import { suggestOrigins } from "./server/suggest";
 import { VALIDATOR_JS } from "./server/validator-bundle";
 import { expandHome, homeDir, run, setHomeOverride, tildify } from "./server/util";
@@ -151,6 +153,8 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(fileRpc, async ({ path }) => ({ text: readFileSync(expandHome(path), "utf8").slice(0, 200_000) }));
+
+  server.handle(skillFilesRpc, async ({ path }) => listSkillFiles(expandHome(path)));
 
   server.handle(originSetRpc, async ({ names, origin, source, installer }) => {
     await notInDemo();

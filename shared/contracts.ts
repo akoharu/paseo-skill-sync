@@ -137,6 +137,22 @@ export const fileRpc = defineRpc({
   output: z.object({ text: z.string() }),
 });
 
+export const SkillFile = z.object({
+  /** Path inside the skill folder, with forward slashes. */
+  rel: z.string(),
+  size: z.number(),
+  /** "text" can be shown; "binary" (images, archives) and "large" files are only listed. */
+  kind: z.enum(["markdown", "text", "binary", "large"]),
+});
+export type SkillFile = z.infer<typeof SkillFile>;
+
+export const skillFilesRpc = defineRpc({
+  name: "skill.files",
+  /** path: the skill folder ("~" form or absolute). */
+  input: z.object({ path: z.string() }),
+  output: z.object({ files: z.array(SkillFile), truncated: z.boolean() }),
+});
+
 const Result = z.object({ ok: z.boolean(), message: z.string() });
 
 export const originSetRpc = defineRpc({
