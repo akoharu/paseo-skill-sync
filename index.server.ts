@@ -31,6 +31,7 @@ import { DEFAULT_AUTHORING_RULES } from "./server/authoring-default";
 import { autoFixes, lintSkill } from "./server/lint";
 import { adopt, cleanup, compare, fetchRemote, findGh, ghAccounts, linkAll, repoState, scopeTeam, setOrigin, setTags, setupRepo, sync } from "./server/repo";
 import { readSkillsJson, scan, type Dirs, type Inventory } from "./server/scan";
+import { installMissing } from "./server/install";
 import { listSkillFiles } from "./server/files";
 import { suggestOrigins } from "./server/suggest";
 import { VALIDATOR_JS } from "./server/validator-bundle";
@@ -287,9 +288,19 @@ export default function contribute(server: PluginServerContext) {
   server.handle(repoSyncRpc, async ({ message }) => {
     await notInDemo();
     const s = await current();
-    const r = await sync(repoOf(s), s.ghAccount, message);
+    const repo = repoOf(s);
+    const r = await sync(repo, s.ghAccount, message);
     forget();
-    return r;
+    if (!existsSync(join(repo, ".git"))) return r;
+    // A new device: install the third-party skills that skills.json lists and this device does not have.
+    const inst = await installMissing(readSkillsJson(repo), dirsOf(s));
+    if (!inst.steps.length) return r;
+    forget();
+    const failures = inst.steps.filter((x) => x.startsWith("Could not"));
+    const parts = [r.message];
+    if (inst.installed.length) parts.push(`Installed ${inst.installed.length} missing skill${inst.installed.length === 1 ? "" : "s"}: ${inst.installed.join(", ")}.`);
+    parts.push(...failures);
+    return { ok: r.ok && !inst.failed.length, message: parts.join(" "), steps: [...r.steps, ...inst.steps] };
   });
 
   server.handle(accountsRpc, async () => {

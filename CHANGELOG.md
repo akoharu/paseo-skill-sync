@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 - 2026-12-11
+
+- Sync now installs missing third-party skills. For each `npx skills` source in `skills.json`, skills that are in neither `~/.claude/skills` nor `~/.agents/skills` are installed with `npx -y skills add <source> --skill <names> -g -y -a claude-code -a codex`. The Sync result names what was installed and what failed.
+- `paseo` and `paseo-*` skills are not installed where the Paseo desktop app manages them (`.paseo-managed-files.json`).
+- Tests: `npm test` (node --test with tsx).
+
 ## 0.2.0 - 2026-12-10
 
 - View skill files: a full page for one skill instead of a modal. It lists every file in the skill folder (SKILL.md, references/, scripts/, and more) and shows the one you pick. Markdown and Mermaid diagrams get the full width, and SKILL.md frontmatter is shown as a table. "All skills" goes back to the same skill in the list.

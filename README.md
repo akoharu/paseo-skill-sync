@@ -23,6 +23,7 @@ Skills tend to live in one folder on one machine. Each agent reads a different f
 - **One inventory.** Every skill the agents can see, grouped by origin: Mine, Installed (grouped by source repo, for example `cloudflare/skills` or `garrytan/gstack`), and From claude.ai. gstack updates itself, so it is shown but never adopted, linked, or edited. Projects open in Paseo are listed too.
 - **Agent strip.** Each skill shows Claude, Codex, and pi: works the same, behaves differently, missing, or broken.
 - **One repo, many devices.** Adopt your skills into a git repo (default `~/.agent-skills`). The agent folders get links to the repo. **Sync now** commits, pulls, and pushes, so every device has the same skills.
+- **Third-party skills on a new device.** `skills.json` records where each installed skill comes from. After it pulls, **Sync now** installs the ones this device does not have, with the open [skills CLI](https://github.com/vercel-labs/skills) (see [Third-party skills](#third-party-skills)).
 - **Needs you.** Origin is a guess, Copies differ (compare and pick one), Not portable, and Leftovers (empty or broken folders).
 - **Portability validator.** Checks the [Agent Skills spec](https://agentskills.io) (name, description, length) and portability: Claude tool names, `$ARGUMENTS`, `` !`command` ``, `${CLAUDE_...}` variables, absolute home paths, and secrets. The validator is also written into your repo as `tools/validate-skill.mjs`, so agents can run it.
 - **Agent help.** **New skill** and **Make portable** start a Paseo agent with shared writing rules (`skill-authoring.md` in your repo, editable). The agent works until the validator passes. It does not commit.
@@ -60,12 +61,36 @@ skill-authoring.md      shared rules for agents that write skills
 tools/validate-skill.mjs the validator (written by the plugin)
 ```
 
-Third-party skills are not copied into the repo. `skills.json` records their source, so you can install them again on a new device.
+## Third-party skills
+
+Third-party skills are not copied into the repo. `skills.json` records their source in `sources`:
+
+```json
+{ "installer": "npx skills", "source": "pbakaus/impeccable", "skills": ["impeccable"] }
+```
+
+Mark a skill as installed from a source on the Skills screen, or edit `skills.json` and sync.
+
+On every **Sync now**, after the pull, the plugin looks for each skill of an `npx skills` source in `~/.claude/skills` and `~/.agents/skills`. For the skills that are in neither folder, it runs one command per source:
+
+```bash
+npx -y skills add <source> --skill <name> [--skill <name> ...] -g -y -a claude-code -a codex
+```
+
+The skills CLI puts the files in `~/.agents/skills`, links them into `~/.claude/skills`, and records the source in `~/.agents/.skill-lock.json`, so `npx skills update -g -y` can update them later. The Sync result names the installed skills, and any that failed with the reason.
+
+Rules:
+
+- Nothing is written over a folder or link that is already there, even a broken link. Clean it up first (Leftovers).
+- Only sources with the installer `npx skills` are installed. Sources marked `by hand` are only labels.
+- `paseo` and `paseo-*` skills are not installed on a device where the Paseo desktop app manages them (a skill folder has `.paseo-managed-files.json`). Paseo installs and updates them there. A server without the desktop app installs them like any other source.
+- The first Sync on a new device can take a minute or two, because the CLI downloads each source from GitHub.
 
 ## Data and privacy
 
 - Reads and writes only skill folders, the skills repo, and `~/.agent-skills-trash/`.
 - Pushes only to the GitHub repo you choose. Keep it private if your skills contain private details.
+- Runs `npx skills add` for missing third-party skills on Sync. It downloads the skills CLI from npm and each source from GitHub.
 - Reads the public skill lists of `cloudflare/skills`, `anthropics/skills`, `vercel-labs/agent-skills`, and `remotion-dev/skills` through `gh` (once a day) to suggest where a skill came from.
 - Device values are stored in the daemon's plugin settings, added to every agent Paseo starts, and never committed.
 
@@ -76,16 +101,18 @@ git clone https://github.com/akoharu/paseo-skill-sync.git
 cd paseo-skill-sync
 npm install
 npm run typecheck
+npm test
 paseo plugin install "$(pwd)"
 ```
 
-After changing `server/lint.ts`, run `npm run gen:validator` to rebuild `server/validator-bundle.ts`. After any change, run `npm run typecheck` and `paseo plugin reload skill-sync`. Read daemon-side output with `paseo plugin logs skill-sync`.
+After changing `server/lint.ts`, run `npm run gen:validator` to rebuild `server/validator-bundle.ts`. After any change, run `npm run typecheck`, `npm test`, and `paseo plugin reload skill-sync`. Read daemon-side output with `paseo plugin logs skill-sync`.
 
 ```text
 index.client.tsx  Skills screen, sidebar item, settings, Command Center item
 index.server.ts   RPC handlers and the agent.open.before hook (device values)
 client/           React Native UI
-server/           scan, lint (validator), repo (adopt, link, sync, trash), suggest, agents
+server/           scan, lint (validator), repo (adopt, link, sync, trash), install (missing third-party skills), suggest, agents
+tests/            node --test with tsx
 shared/           Zod contracts and the settings schema
 scripts/          gen-validator.mjs
 ```
