@@ -1,7 +1,7 @@
 {
   "name": "skill-sync",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
@@ -16,7 +16,8 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "gen:validator": "node scripts/gen-validator.mjs"
+    "gen:validator": "node scripts/gen-validator.mjs",
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.18.2",
@@ -26,6 +27,7 @@
     "esbuild": "^0.25.12",
     "react": "19.1.0",
     "react-native": "0.81.5",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "zod": "^4.4.3"
   },
